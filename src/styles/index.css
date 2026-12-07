@@ -1,0 +1,150 @@
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    /* ARCANA design tokens — single source of truth (RGB triplets). */
+    --bg-canvas: 9 9 13; /* #09090D */
+    --bg-secondary: 16 16 22; /* #101016 */
+    --bg-panel: 20 20 29; /* #14141D */
+    --bg-elevated: 26 26 37; /* #1A1A25 */
+
+    --accent: 139 92 246; /* #8B5CF6 */
+    --accent-soft: 167 139 250; /* #A78BFA */
+    --accent-deep: 109 40 217; /* #6D28D9 */
+    --iris: 99 102 241; /* #6366F1 */
+    --success: 52 211 153; /* #34D399 */
+
+    --text-primary: 244 244 248; /* #F4F4F8 */
+    --text-secondary: 150 150 168; /* #9696A8 */
+    --border: 40 40 52; /* #282834 */
+  }
+
+  html {
+    height: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply min-h-dvh bg-canvas font-sans text-ink antialiased;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'ss01';
+  }
+
+  #root {
+    @apply min-h-dvh;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.32);
+    color: rgb(var(--text-primary));
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent) / 0.65);
+    outline-offset: 2px;
+  }
+
+  /* Thin, quiet scrollbars for panels and native selects. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--border)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--border));
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(74 74 94);
+  }
+
+  select option {
+    background-color: rgb(var(--bg-elevated));
+    color: rgb(var(--text-primary));
+  }
+}
+
+@layer components {
+  /* Ambient violet illumination behind the whole workspace. */
+  .app-aurora {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(1100px 480px at 16% -10%, rgb(var(--accent) / 0.085), transparent 62%),
+      radial-gradient(900px 420px at 86% -14%, rgb(var(--iris) / 0.07), transparent 60%),
+      linear-gradient(180deg, rgb(14 14 20) 0%, rgb(var(--bg-canvas)) 26%, rgb(var(--bg-canvas)) 100%);
+  }
+
+  .panel {
+    @apply relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-line/80 bg-panel/90;
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.03) inset,
+      0 30px 80px -40px rgb(0 0 0 / 0.85);
+  }
+
+  .panel-header {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 px-3.5 py-2.5;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line/70 bg-elevated/40 px-2.5 py-1.5 text-xs font-medium text-muted transition-colors duration-150 hover:border-line hover:bg-elevated/80 hover:text-ink disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .btn-primary {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-iris px-5 py-2.5 text-sm font-semibold text-white shadow-primary transition duration-150 hover:brightness-110 active:scale-[0.99];
+  }
+
+  .icon-btn {
+    @apply inline-flex size-8 items-center justify-center rounded-md text-muted transition-colors duration-150 hover:bg-elevated/80 hover:text-ink disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-elevated/40 px-2.5 py-1 text-[11px] font-medium text-muted;
+  }
+
+  .field-select {
+    @apply w-full appearance-none rounded-md border border-line/80 bg-elevated/60 py-1.5 pl-7 pr-7 text-xs font-medium text-ink transition-colors duration-150 hover:border-line hover:bg-elevated focus:border-accent/60 focus:outline-none;
+  }
+
+  /* The editors fill the available workspace and never push the page wider. */
+  .editor-frame {
+    height: clamp(300px, 46dvh, 460px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .editor-frame {
+    height: clamp(360px, calc(100dvh - 486px), 680px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

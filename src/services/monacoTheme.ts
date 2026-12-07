@@ -1,0 +1,76 @@
+import type { Monaco } from '@monaco-editor/react';
+
+export const ARCANA_MONACO_THEME = 'arcana-obsidian';
+
+/**
+ * A restrained violet-on-obsidian editor theme that matches the ARCANA
+ * design tokens (see styles/index.css).
+ */
+export function defineArcanaTheme(monaco: Monaco): void {
+  monaco.editor.defineTheme(ARCANA_MONACO_THEME, {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [
+      { token: '', foreground: 'D4D4E0' },
+      { token: 'comment', foreground: '5C5C72', fontStyle: 'italic' },
+      { token: 'keyword', foreground: 'A78BFA' },
+      { token: 'keyword.operator', foreground: '9AA0B5' },
+      { token: 'operator', foreground: '9AA0B5' },
+      { token: 'string', foreground: '94D3A2' },
+      { token: 'string.escape', foreground: 'F2B072' },
+      { token: 'number', foreground: 'F2B072' },
+      { token: 'regexp', foreground: 'F2B072' },
+      { token: 'type', foreground: '7F9CF5' },
+      { token: 'type.identifier', foreground: '7F9CF5' },
+      { token: 'identifier', foreground: 'D4D4E0' },
+      { token: 'delimiter', foreground: '7E7E93' },
+      { token: 'annotation', foreground: 'A78BFA' },
+      { token: 'attribute.name', foreground: '7F9CF5' },
+      { token: 'tag', foreground: 'A78BFA' },
+      { token: 'constant', foreground: 'F2B072' },
+      { token: 'function', foreground: '7F9CF5' },
+      { token: 'invalid', foreground: 'F87171' },
+    ],
+    colors: {
+      'editor.background': '#0C0C12',
+      'editor.foreground': '#D4D4E0',
+      'editorLineNumber.foreground': '#3F3F52',
+      'editorLineNumber.activeForeground': '#A78BFA',
+      'editorCursor.foreground': '#A78BFA',
+      'editor.selectionBackground': '#8B5CF633',
+      'editor.inactiveSelectionBackground': '#8B5CF61A',
+      'editor.selectionHighlightBackground': '#8B5CF61F',
+      'editor.lineHighlightBackground': '#FFFFFF05',
+      'editor.lineHighlightBorder': '#00000000',
+      'editorIndentGuide.background': '#1D1D28',
+      'editorIndentGuide.activeBackground': '#2E2E3E',
+      'editorBracketHighlight.foreground1': '#A78BFA',
+      'editorBracketHighlight.foreground2': '#6366F1',
+      'editorBracketHighlight.foreground3': '#34D399',
+      'editorBracketMatch.background': '#8B5CF61F',
+      'editorBracketMatch.border': '#8B5CF640',
+      'editorGutter.background': '#0C0C12',
+      'editorWidget.background': '#14141D',
+      'editorWidget.border': '#282834',
+      'editorSuggestWidget.background': '#14141D',
+      'editorSuggestWidget.border': '#282834',
+      'editorSuggestWidget.selectedBackground': '#8B5CF626',
+      'editorHoverWidget.background': '#14141D',
+      'editorHoverWidget.border': '#282834',
+      'editor.findMatchBackground': '#8B5CF640',
+      'editor.findMatchHighlightBackground': '#8B5CF620',
+      'editorError.foreground': '#F87171',
+      'editorWarning.foreground': '#FBBF24',
+      'editorInfo.foreground': '#6366F1',
+      'minimap.background': '#0C0C12',
+      'menu.background': '#14141D',
+      'menu.border': '#282834',
+      'menu.selectionBackground': '#8B5CF626',
+      'peekViewEditor.background': '#0C0C12',
+      'scrollbarSlider.background': '#28283480',
+      'scrollbarSlider.hoverBackground': '#3A3A4C99',
+      'scrollbarSlider.activeBackground': '#4A4A5E99',
+      'editorOverviewRuler.border': '#00000000',
+    },
+  });
+}
