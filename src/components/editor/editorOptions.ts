@@ -8,17 +8,21 @@ const sharedOptions: editor.IStandaloneEditorConstructionOptions = {
   letterSpacing: 0.2,
   minimap: { enabled: false },
   lineNumbers: 'on',
+  lineNumbersMinChars: 3,
   glyphMargin: false,
   folding: true,
   foldingHighlight: false,
   renderLineHighlight: 'all',
+  renderFinalNewline: 'dimmed',
   scrollBeyondLastLine: false,
   smoothScrolling: true,
   cursorSmoothCaretAnimation: 'on',
   cursorBlinking: 'smooth',
+  cursorSurroundingLines: 2,
   padding: { top: 16, bottom: 16 },
   tabSize: 4,
   insertSpaces: true,
+  detectIndentation: true,
   automaticLayout: true,
   wordWrap: 'off',
   scrollbar: {
@@ -45,6 +49,7 @@ const sharedOptions: editor.IStandaloneEditorConstructionOptions = {
   hideCursorInOverviewRuler: true,
   mouseWheelZoom: false,
   contextmenu: true,
+  accessibilitySupport: 'auto',
 };
 
 export const sourceEditorOptions: editor.IStandaloneEditorConstructionOptions = {

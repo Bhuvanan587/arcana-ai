@@ -112,7 +112,11 @@
   }
 
   .btn-primary {
-    @apply relative inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-iris px-5 py-2.5 text-sm font-semibold text-white shadow-primary transition duration-150 hover:brightness-110 active:scale-[0.99];
+    @apply relative inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-iris px-5 py-2.5 text-sm font-semibold text-white shadow-primary transition duration-150 hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-45 disabled:shadow-none;
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-400/40 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-200 transition-colors duration-150 hover:border-red-400/60 hover:bg-red-500/25;
   }
 
   .icon-btn {
@@ -125,6 +129,18 @@
 
   .field-select {
     @apply w-full appearance-none rounded-md border border-line/80 bg-elevated/60 py-1.5 pl-7 pr-7 text-xs font-medium text-ink transition-colors duration-150 hover:border-line hover:bg-elevated focus:border-accent/60 focus:outline-none;
+  }
+
+  .field-label {
+    @apply block text-[10px] font-semibold uppercase tracking-[0.16em] text-muted;
+  }
+
+  .field-input {
+    @apply w-full rounded-md border border-line/80 bg-elevated/60 px-2.5 py-1.5 text-xs text-ink transition-colors duration-150 placeholder:text-muted/50 hover:border-line focus:border-accent/60 focus:outline-none;
+  }
+
+  .kbd {
+    @apply inline-flex items-center gap-1 rounded border border-line/70 bg-elevated/60 px-1.5 py-0.5 font-mono text-[10px] leading-5 text-muted;
   }
 
   /* The editors fill the available workspace and never push the page wider. */

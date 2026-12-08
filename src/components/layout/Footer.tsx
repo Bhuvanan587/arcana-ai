@@ -8,7 +8,7 @@ export function Footer() {
           <Sparkles className="size-3 text-accent-soft/70" strokeWidth={1.75} aria-hidden="true" />
           <span className="italic text-muted">“Where code changes form.”</span>
         </p>
-        <p>Frontend foundation · Day 1 — AI processing ships in a future phase.</p>
+        <p>Frontend functionality · Day 2 — AI processing ships in a future phase.</p>
       </div>
     </footer>
   );

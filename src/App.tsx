@@ -1,28 +1,98 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CodeWorkspace } from './components/editor/CodeWorkspace';
 import { Footer } from './components/layout/Footer';
 import { Header } from './components/layout/Header';
 import { ActionBar } from './components/operations/ActionBar';
+import { OperationSettings } from './components/operations/OperationSettings';
 import { OperationSelector } from './components/operations/OperationSelector';
+import { SettingsModal } from './components/settings/SettingsModal';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { Toast } from './components/ui/Toast';
-import { getLanguage, pickAlternativeLanguage } from './data/languages';
-import { SAMPLE_CODE } from './data/sampleCode';
+import { resolveDocumentationStyle } from './data/documentation';
+import {
+  getLanguage,
+  isPristineSample,
+  pickAlternativeLanguage,
+} from './data/languages';
+import { resolveTestFramework } from './data/testFrameworks';
+import { useByokSettings } from './hooks/useByokSettings';
+import { useGenerationController } from './hooks/useGenerationController';
 import { useToast } from './hooks/useToast';
 import { buildOutputFileName, downloadTextFile } from './services/download';
-import type { LanguageId, OperationId } from './types';
+import type {
+  GenerationInputs,
+  IlluminateSettings,
+  LanguageId,
+  OperationId,
+  ProveSettings,
+} from './types';
+
+type PendingAction = 'clear' | 'replace-sample' | null;
 
 function App() {
+  /* ---------------- Source editor state ---------------- */
   const [sourceLanguageId, setSourceLanguageId] = useState<LanguageId>('python');
-  const [targetLanguageId, setTargetLanguageId] = useState<LanguageId>('javascript');
-  const [operation, setOperation] = useState<OperationId>('illuminate');
-  const [sourceCode, setSourceCode] = useState<string>(SAMPLE_CODE.python);
-  // Day 1 ships the interface only — generation is not wired yet.
+  const [sourceCode, setSourceCode] = useState<string>(
+    () => getLanguage('python').sampleCode,
+  );
+
+  /* ---------------- Output editor state ---------------- */
+  // Day 2 intentionally never fabricates output; the generated surface stays
+  // empty until the AI integration phase lands.
   const [output] = useState<string>('');
 
+  /* ---------------- Operation state ---------------- */
+  const [operation, setOperation] = useState<OperationId>('illuminate');
+  const [illuminateSettings, setIlluminateSettings] = useState<IlluminateSettings>({
+    style: 'standard',
+    level: 'detailed',
+  });
+  const [proveSettings, setProveSettings] = useState<ProveSettings>(() => ({
+    frameworkId: getLanguage('python').defaultTestFramework,
+    preferences: ['basic', 'edge-cases'],
+  }));
+  const [targetLanguageId, setTargetLanguageId] = useState<LanguageId>('javascript');
+
+  /* ---------------- Interface state ---------------- */
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
+
   const { toast, notify, dismissToast } = useToast();
+  const byok = useByokSettings();
 
   const sourceLanguage = useMemo(() => getLanguage(sourceLanguageId), [sourceLanguageId]);
   const targetLanguage = useMemo(() => getLanguage(targetLanguageId), [targetLanguageId]);
+
+  const outputLanguage = operation === 'transmute' ? targetLanguage : sourceLanguage;
+  const outputFileName = useMemo(
+    () => buildOutputFileName({ operation, sourceLanguageId, targetLanguageId }),
+    [operation, sourceLanguageId, targetLanguageId],
+  );
+
+  const generationInputs = useMemo<GenerationInputs>(
+    () => ({
+      sourceCode,
+      sourceLanguageId,
+      operation,
+      illuminateSettings,
+      proveSettings,
+      targetLanguageId,
+    }),
+    [
+      sourceCode,
+      sourceLanguageId,
+      operation,
+      illuminateSettings,
+      proveSettings,
+      targetLanguageId,
+    ],
+  );
+
+  const generation = useGenerationController({ ...generationInputs, notify });
+  const { generate } = generation;
+
+  const sourceIsPristine =
+    sourceCode.trim() === '' || isPristineSample(sourceCode, sourceLanguageId);
 
   const handleSourceLanguageChange = useCallback(
     (nextId: LanguageId) => {
@@ -32,15 +102,24 @@ function App() {
 
       // Keep the editor useful: swap pristine or empty content for the new
       // language's sample, but never clobber code the user has written.
-      const isPristine = sourceCode.trim() === '' || sourceCode === SAMPLE_CODE[sourceLanguageId];
-      if (isPristine) {
-        setSourceCode(SAMPLE_CODE[nextId]);
+      if (sourceCode.trim() === '' || isPristineSample(sourceCode, sourceLanguageId)) {
+        setSourceCode(getLanguage(nextId).sampleCode);
       }
 
       // Source and target must always differ.
       if (targetLanguageId === nextId) {
         setTargetLanguageId(pickAlternativeLanguage(nextId));
       }
+
+      // Documentation styles and test frameworks follow the language.
+      setIlluminateSettings((current) => ({
+        ...current,
+        style: resolveDocumentationStyle(current.style, nextId),
+      }));
+      setProveSettings((current) => ({
+        ...current,
+        frameworkId: resolveTestFramework(current.frameworkId, nextId),
+      }));
 
       setSourceLanguageId(nextId);
     },
@@ -57,31 +136,78 @@ function App() {
     [sourceLanguageId],
   );
 
-  const handleClearSource = useCallback(() => {
-    setSourceCode('');
-  }, []);
-
-  const handleInsertSample = useCallback(() => {
-    setSourceCode(SAMPLE_CODE[sourceLanguageId]);
-  }, [sourceLanguageId]);
-
-  const handleGenerate = useCallback(() => {
+  const handleClearRequest = useCallback(() => {
     if (sourceCode.trim() === '') {
-      notify({
-        title: 'Nothing to generate',
-        message: 'Add or insert sample source code before running an operation.',
-      });
+      return;
+    }
+    if (sourceIsPristine) {
+      setSourceCode('');
+      return;
+    }
+    setPendingAction('clear');
+  }, [sourceCode, sourceIsPristine]);
+
+  const handleInsertSampleRequest = useCallback(() => {
+    if (sourceCode.trim() === '' || sourceIsPristine) {
+      setSourceCode(sourceLanguage.sampleCode);
+      return;
+    }
+    setPendingAction('replace-sample');
+  }, [sourceCode, sourceIsPristine, sourceLanguage]);
+
+  const handleConfirmPendingAction = useCallback(() => {
+    if (pendingAction === 'clear') {
+      setSourceCode('');
+    } else if (pendingAction === 'replace-sample') {
+      setSourceCode(sourceLanguage.sampleCode);
+    }
+    setPendingAction(null);
+  }, [pendingAction, sourceLanguage]);
+
+  const handleDownloadOutput = useCallback(() => {
+    if (!output) {
       return;
     }
 
+    downloadTextFile(outputFileName, output);
     notify({
-      title: 'AI generation arrives in a future phase',
-      message:
-        'Day 1 delivers the ARCANA workspace foundation. Illuminate, Prove and Transmute activate once the AI pipeline is connected.',
+      variant: 'success',
+      title: 'Download started',
+      message: `${outputFileName} is being saved to your device.`,
     });
-  }, [notify, sourceCode]);
+  }, [notify, output, outputFileName]);
 
-  const outputLanguage = operation === 'transmute' ? targetLanguage : sourceLanguage;
+  const handleOpenSettings = useCallback(() => {
+    setIsSettingsOpen(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+  }, []);
+
+  /* ---------------- Global keyboard shortcuts ---------------- */
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isSettingsOpen || pendingAction !== null) {
+        return;
+      }
+
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        generate();
+        return;
+      }
+
+      if ((event.metaKey || event.ctrlKey) && event.key === ',') {
+        event.preventDefault();
+        setIsSettingsOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [generate, isSettingsOpen, pendingAction]);
+
 
   const outputEmptyHint =
     operation === 'illuminate'
@@ -89,30 +215,6 @@ function App() {
       : operation === 'prove'
         ? 'A generated test suite will appear here.'
         : `Ported ${targetLanguage.label} code will appear here.`;
-
-  const handleDownloadOutput = useCallback(() => {
-    if (!output) {
-      return;
-    }
-
-    const fileName = buildOutputFileName({
-      operation,
-      sourceLanguageId,
-      targetLanguageId,
-    });
-    downloadTextFile(fileName, output);
-    notify({
-      title: 'Download started',
-      message: `${fileName} is being saved to your device.`,
-    });
-  }, [notify, operation, output, sourceLanguageId, targetLanguageId]);
-
-  const handleOpenSettings = useCallback(() => {
-    notify({
-      title: 'Settings are on the roadmap',
-      message: 'Workspace preferences and editor configuration ship in a later phase.',
-    });
-  }, [notify]);
 
   return (
     <div className="relative flex min-h-dvh flex-col">
@@ -126,31 +228,64 @@ function App() {
             outputValue={output}
             outputMonacoLanguage={outputLanguage.monacoLanguage}
             outputLanguageLabel={outputLanguage.label}
+            outputFileName={outputFileName}
             outputEmptyHint={outputEmptyHint}
             onSourceCodeChange={setSourceCode}
             onSourceLanguageChange={handleSourceLanguageChange}
-            onClearSource={handleClearSource}
-            onInsertSample={handleInsertSample}
+            onClearSource={handleClearRequest}
+            onInsertSample={handleInsertSampleRequest}
+            onGenerate={generate}
             onDownloadOutput={handleDownloadOutput}
             notify={notify}
           />
           <div className="flex flex-col gap-4">
             <OperationSelector value={operation} onChange={setOperation} />
-            <ActionBar
+            <OperationSettings
               operation={operation}
               sourceLanguageId={sourceLanguageId}
-              sourceLanguageLabel={sourceLanguage.label}
+              illuminateSettings={illuminateSettings}
+              onIlluminateSettingsChange={setIlluminateSettings}
+              proveSettings={proveSettings}
+              onProveSettingsChange={setProveSettings}
               targetLanguageId={targetLanguageId}
               onTargetLanguageChange={handleTargetLanguageChange}
-              onGenerate={handleGenerate}
+            />
+            <ActionBar
+              operation={operation}
+              sourceLanguageLabel={sourceLanguage.label}
+              validation={generation.validation}
+              status={generation.status}
+              canGenerate={generation.canGenerate}
+              isGenerating={generation.isGenerating}
+              lastRequest={generation.lastRequest}
+              onGenerate={generate}
             />
           </div>
         </div>
       </main>
       <Footer />
       <Toast toast={toast} onDismiss={dismissToast} />
+      <SettingsModal
+        open={isSettingsOpen}
+        onClose={handleCloseSettings}
+        controller={byok}
+        notify={notify}
+      />
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={pendingAction === 'clear' ? 'Clear source code?' : 'Replace with sample code?'}
+        description={
+          pendingAction === 'clear'
+            ? `Your current ${sourceLanguage.label} source has not been saved anywhere. Clearing it removes it from the editor.`
+            : `Inserting the ${sourceLanguage.label} sample replaces your current source. This cannot be undone.`
+        }
+        confirmLabel={pendingAction === 'clear' ? 'Clear code' : 'Replace code'}
+        onConfirm={handleConfirmPendingAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 }
 
 export default App;
+

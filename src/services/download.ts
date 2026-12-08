@@ -28,6 +28,29 @@ interface OutputFileNameOptions {
   targetLanguageId: LanguageId;
 }
 
+function stripExtension(fileName: string, extension: string): string {
+  return fileName.slice(0, fileName.length - extension.length - 1);
+}
+
+/** Test files follow each language's conventional naming scheme. */
+function buildTestFileName(sourceLanguageId: LanguageId): string {
+  const source = getLanguage(sourceLanguageId);
+  const baseName = stripExtension(source.fileName, source.extension);
+
+  switch (source.id) {
+    case 'python':
+      return `test_${baseName}.py`;
+    case 'go':
+      return `${baseName}_test.go`;
+    case 'java':
+      return `${baseName}Test.java`;
+    case 'cpp':
+      return `${baseName}_test.cpp`;
+    default:
+      return `${baseName}.test.${source.extension}`;
+  }
+}
+
 /** Derives a sensible file name for the generated output. */
 export function buildOutputFileName({
   operation,
@@ -38,9 +61,11 @@ export function buildOutputFileName({
     return getLanguage(targetLanguageId).fileName;
   }
 
-  const source = getLanguage(sourceLanguageId);
-  const baseName = source.fileName.slice(0, source.fileName.length - source.extension.length - 1);
-  const suffix = operation === 'prove' ? 'test' : 'documented';
+  if (operation === 'prove') {
+    return buildTestFileName(sourceLanguageId);
+  }
 
-  return `${baseName}.${suffix}.${source.extension}`;
+  const source = getLanguage(sourceLanguageId);
+  const baseName = stripExtension(source.fileName, source.extension);
+  return `${baseName}.documented.${source.extension}`;
 }

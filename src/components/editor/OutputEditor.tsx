@@ -10,6 +10,8 @@ interface OutputEditorProps {
   value: string;
   monacoLanguage: string;
   languageLabel: string;
+  /** Target file name, e.g. "calculator.test.ts". */
+  fileName: string;
   emptyHint: string;
   notify: Notify;
   onDownload: () => void;
@@ -45,6 +47,7 @@ export function OutputEditor({
   value,
   monacoLanguage,
   languageLabel,
+  fileName,
   emptyHint,
   notify,
   onDownload,
@@ -61,10 +64,12 @@ export function OutputEditor({
     notify(
       succeeded
         ? {
+            variant: 'success',
             title: 'Output copied',
             message: 'Generated code is now on your clipboard.',
           }
         : {
+            variant: 'error',
             title: 'Copy failed',
             message: 'Your browser blocked clipboard access for this page.',
           },
@@ -84,6 +89,12 @@ export function OutputEditor({
           <span className="pill hidden sm:inline-flex" title="Output language">
             <Braces className="size-3" strokeWidth={1.75} aria-hidden="true" />
             {languageLabel}
+          </span>
+          <span
+            className="hidden items-center gap-1.5 rounded-md border border-line/60 bg-elevated/40 px-1.5 py-0.5 font-mono text-[10px] text-muted md:inline-flex"
+            title="Target file name"
+          >
+            {fileName}
           </span>
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
@@ -132,7 +143,7 @@ export function OutputEditor({
           <Editor
             height="100%"
             language={monacoLanguage}
-            path={`output.${monacoLanguage}`}
+            path={`output/${fileName}`}
             value={value}
             theme={ARCANA_MONACO_THEME}
             beforeMount={defineArcanaTheme}

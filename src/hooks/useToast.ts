@@ -21,9 +21,9 @@ export function useToast(durationMs: number = DEFAULT_DURATION_MS): UseToastResu
     setToast(null);
   }, []);
 
-  const notify = useCallback<Notify>(({ title, message }) => {
+  const notify = useCallback<Notify>(({ title, message, variant = 'info' }) => {
     counterRef.current += 1;
-    setToast({ id: counterRef.current, title, message });
+    setToast({ id: counterRef.current, title, message, variant });
   }, []);
 
   useEffect(() => {

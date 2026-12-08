@@ -108,7 +108,8 @@ export function Header({ onOpenSettings }: HeaderProps) {
             onClick={onOpenSettings}
             className="icon-btn"
             aria-label="Open settings"
-            title="Settings"
+            aria-keyshortcuts="Control+Comma Meta+Comma"
+            title="Settings (⌘/Ctrl + ,)"
           >
             <Settings className="size-4" strokeWidth={1.75} aria-hidden="true" />
           </button>

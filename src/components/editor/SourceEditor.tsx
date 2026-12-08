@@ -1,6 +1,7 @@
-import Editor from '@monaco-editor/react';
+import Editor, { type OnMount } from '@monaco-editor/react';
 import { Eraser, FileCode2, FilePlus2, Sparkles } from 'lucide-react';
-import { getLanguage } from '../../data/languages';
+import { useRef } from 'react';
+import { getLanguage, isPristineSample } from '../../data/languages';
 import { ARCANA_MONACO_THEME, defineArcanaTheme } from '../../services/monacoTheme';
 import type { LanguageId } from '../../types';
 import { LanguageSelector } from '../ui/LanguageSelector';
@@ -14,6 +15,8 @@ interface SourceEditorProps {
   onLanguageChange: (languageId: LanguageId) => void;
   onClear: () => void;
   onInsertSample: () => void;
+  /** Cmd/Ctrl + Enter inside the editor triggers the shared generation flow. */
+  onGenerate: () => void;
 }
 
 interface SourceEmptyStateProps {
@@ -48,9 +51,24 @@ export function SourceEditor({
   onLanguageChange,
   onClear,
   onInsertSample,
+  onGenerate,
 }: SourceEditorProps) {
   const language = getLanguage(languageId);
   const isEmpty = code.trim() === '';
+  const isModified = !isEmpty && !isPristineSample(code, languageId);
+
+  // Monaco commands capture their callback on mount, so route through a ref to
+  // always invoke the latest generation handler (and latest source state).
+  const onGenerateRef = useRef(onGenerate);
+  onGenerateRef.current = onGenerate;
+
+  const handleMount: OnMount = (editor, monaco) => {
+    // Override Monaco's default Ctrl/Cmd+Enter (insert line below) so the
+    // editor shortcut matches the Generate action everywhere in the workspace.
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+      onGenerateRef.current();
+    });
+  };
 
   return (
     <section className="panel" aria-labelledby="source-heading">
@@ -69,6 +87,15 @@ export function SourceEditor({
             <FileCode2 className="size-3" strokeWidth={1.75} aria-hidden="true" />
             {language.fileName}
           </span>
+          {isModified ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/25 bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
+              title="Source differs from the starter sample and is not saved anywhere"
+            >
+              <span className="size-1.5 rounded-full bg-amber-300" aria-hidden="true" />
+              Edited
+            </span>
+          ) : null}
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <LanguageSelector
@@ -106,6 +133,7 @@ export function SourceEditor({
           path={`source.${language.extension}`}
           value={code}
           onChange={(value) => onCodeChange(value ?? '')}
+          onMount={handleMount}
           theme={ARCANA_MONACO_THEME}
           beforeMount={defineArcanaTheme}
           options={sourceEditorOptions}

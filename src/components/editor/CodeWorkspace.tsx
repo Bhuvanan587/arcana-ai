@@ -8,11 +8,13 @@ interface CodeWorkspaceProps {
   outputValue: string;
   outputMonacoLanguage: string;
   outputLanguageLabel: string;
+  outputFileName: string;
   outputEmptyHint: string;
   onSourceCodeChange: (code: string) => void;
   onSourceLanguageChange: (languageId: LanguageId) => void;
   onClearSource: () => void;
   onInsertSample: () => void;
+  onGenerate: () => void;
   onDownloadOutput: () => void;
   notify: Notify;
 }
@@ -27,11 +29,13 @@ export function CodeWorkspace({
   outputValue,
   outputMonacoLanguage,
   outputLanguageLabel,
+  outputFileName,
   outputEmptyHint,
   onSourceCodeChange,
   onSourceLanguageChange,
   onClearSource,
   onInsertSample,
+  onGenerate,
   onDownloadOutput,
   notify,
 }: CodeWorkspaceProps) {
@@ -44,11 +48,13 @@ export function CodeWorkspace({
         onLanguageChange={onSourceLanguageChange}
         onClear={onClearSource}
         onInsertSample={onInsertSample}
+        onGenerate={onGenerate}
       />
       <OutputEditor
         value={outputValue}
         monacoLanguage={outputMonacoLanguage}
         languageLabel={outputLanguageLabel}
+        fileName={outputFileName}
         emptyHint={outputEmptyHint}
         notify={notify}
         onDownload={onDownloadOutput}

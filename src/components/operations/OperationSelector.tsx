@@ -1,13 +1,8 @@
-import { FlaskConical, Lightbulb, Repeat2, Sparkles, type LucideIcon } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { OPERATIONS } from '../../data/operations';
 import type { OperationId } from '../../types';
 import { OperationCard } from './OperationCard';
-
-const OPERATION_ICONS: Record<OperationId, LucideIcon> = {
-  illuminate: Lightbulb,
-  prove: FlaskConical,
-  transmute: Repeat2,
-};
+import { OPERATION_ICONS } from './operationIcons';
 
 interface OperationSelectorProps {
   value: OperationId;
@@ -29,7 +24,10 @@ export function OperationSelector({ value, onChange }: OperationSelectorProps) {
             Choose how ARCANA should transform your source code.
           </p>
         </div>
-        <span className="pill hidden sm:inline-flex" title="This build previews the operation experience only">
+        <span
+          className="pill hidden sm:inline-flex"
+          title="Operation settings are validated locally in this build"
+        >
           <Sparkles className="size-3 text-accent-soft/80" strokeWidth={1.75} aria-hidden="true" />
           Preview build
         </span>
@@ -52,3 +50,4 @@ export function OperationSelector({ value, onChange }: OperationSelectorProps) {
     </section>
   );
 }
+

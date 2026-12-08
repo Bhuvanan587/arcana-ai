@@ -1,11 +1,13 @@
 # ARCANA — Where code changes form
 
-A premium AI Code Intelligence workspace. **Day 1** delivers the frontend foundation:
-an obsidian-and-violet developer workstation with a dual Monaco editor workspace and the
-three ARCANA operations — **Illuminate**, **Prove** and **Transmute**.
+A premium AI Code Intelligence workspace. **Day 2** makes the frontend fully
+interactive: editable six-language Monaco workspace, operation-specific
+configuration for **Illuminate**, **Prove** and **Transmute**, typed request
+preparation, validation, loading states and a BYOK provider settings preview.
 
-> Day 1 is intentionally frontend-only. No backend, no AI provider, no API calls.
-> The **Generate** button reports honestly that AI processing arrives in a future phase.
+> Day 2 is intentionally frontend-only. No backend, no AI provider, no API calls
+> and no fabricated output. **Generate** validates locally and reports honestly
+> that AI processing arrives in a future integration phase.
 
 ## Tech stack
 
@@ -15,6 +17,7 @@ three ARCANA operations — **Illuminate**, **Prove** and **Transmute**.
 - Monaco Editor via `@monaco-editor/react` (bundled locally — no CDN dependency)
 - Lucide React icons
 - Locally hosted Inter + JetBrains Mono (via Fontsource)
+- Vitest + React Testing Library for tests
 
 ## Getting started
 
@@ -27,6 +30,8 @@ npm run dev        # http://localhost:5173
 
 ```bash
 npm run typecheck  # tsc --noEmit (strict)
+npm test           # Vitest + React Testing Library
+npm run test:watch # watch mode
 npm run build      # typecheck + production build
 npm run preview    # serve the production build
 ```
@@ -42,28 +47,45 @@ src/
     editor/
       CodeWorkspace.tsx   # two-column editor grid (stacks on mobile)
       SourceEditor.tsx    # editable Monaco + language/sample/clear controls
-      OutputEditor.tsx    # read-only output + empty state + copy/download/compare
+      OutputEditor.tsx    # read-only output + empty state + copy/download
       EditorLoading.tsx   # quiet editor loading placeholder
       editorOptions.ts    # shared Monaco editor options
     operations/
-      OperationSelector.tsx  # operation section heading + card grid
-      OperationCard.tsx      # selectable operation card
-      ActionBar.tsx          # target selector (Transmute) + Generate
+      OperationSelector.tsx        # operation section heading + card grid
+      OperationCard.tsx            # selectable operation card
+      OperationSettings.tsx        # active operation configuration panel
+      IlluminateSettingsPanel.tsx  # documentation style + depth
+      ProveSettingsPanel.tsx       # framework + test preferences
+      TransmuteSettingsPanel.tsx   # source → target language selection
+      ActionBar.tsx                # validation, request summary, Generate
+      operationIcons.ts            # shared operation iconography
+    settings/
+      SettingsModal.tsx   # BYOK provider interface (UI only)
     ui/
       LanguageSelector.tsx   # styled native language select
+      ChoiceGroup.tsx        # accessible single-select option cards
+      ChipChecklist.tsx      # multi-select preference chips
+      Modal.tsx              # accessible dialog primitive
+      ConfirmDialog.tsx      # unsaved-source confirmation
       Toast.tsx              # transient system notifications
   hooks/
-    useToast.ts         # auto-dismissing toast controller
-    useClipboard.ts     # clipboard helper with copied feedback
+    useToast.ts              # auto-dismissing toast controller
+    useClipboard.ts          # clipboard helper with copied feedback
+    useGenerationController.ts  # shared validation / request / loading state
+    useByokSettings.ts       # in-memory provider settings state
   services/
     monacoEnvironment.ts  # local Monaco workers + loader configuration
     monacoTheme.ts        # custom "arcana-obsidian" editor theme
-    download.ts           # blob download + output file naming
+    download.ts           # blob download + conventional output file naming
+    generation.ts         # validation + typed request builders
   types/index.ts
   data/
-    languages.ts        # six supported languages
-    sampleCode.ts       # sample snippet per language
+    languages.ts        # six languages, samples, test frameworks
+    documentation.ts    # documentation styles + levels
+    testFrameworks.ts   # test frameworks + coverage preferences
+    providers.ts        # BYOK provider presets
     operations.ts       # the three operation definitions
+  test/setup.tsx        # jsdom setup + Monaco test double
   styles/index.css      # tokens, base styles, component utilities
   App.tsx
   main.tsx
@@ -73,34 +95,38 @@ src/
 
 Python · JavaScript · TypeScript · Java · C++ · Go
 
-Selecting a source language instantly updates Monaco highlighting, and the file
-indicator. In **Transmute**, the target selector appears; the current source language
-is disabled as a target so source and target can never collide (changing the source
-onto the target auto-adjusts the target).
+Each language defines its Monaco id, file extension, conventional file name,
+starter sample and relevant test frameworks in one centralized configuration.
+Selecting a source language instantly updates highlighting, the file indicator
+and — when the editor is untouched — the starter sample.
 
-## Design tokens
+## Operation configuration
 
-| Token             | Value     |
-| ----------------- | --------- |
-| Main background   | `#09090D` |
-| Secondary bg      | `#101016` |
-| Panel background  | `#14141D` |
-| Elevated surface  | `#1A1A25` |
-| Primary accent    | `#8B5CF6` |
-| Secondary accent  | `#6366F1` |
-| Main text         | `#F4F4F8` |
-| Secondary text    | `#9696A8` |
-| Borders           | `#282834` |
+| Operation | Configuration |
+| --------- | ------------- |
+| Illuminate | Documentation style (Standard/Google/NumPy/JSDoc where applicable) and depth (Minimal/Detailed) |
+| Prove | Language-appropriate framework plus multi-select coverage preferences |
+| Transmute | Target language (exactly one, never equal to the source) |
 
-## Day 1 limitations
+Requests are assembled as typed `IlluminateRequest`, `ProveRequest` and
+`TransmuteRequest` objects and validated locally. Nothing is transmitted.
 
-- No AI generation (by design); output editor stays empty until Day 2+.
-- Copy / Download are wired but only enable when output exists.
+## Day 2 limitations
+
+- No AI generation (by design); the output editor stays empty until the AI
+  integration phase.
+- Copy / Download are wired and tested at component level but remain disabled
+  while no output exists.
 - Compare is intentionally disabled and marked **Soon**.
+- Provider settings are an interface preview: Test Connection and Save show
+  honest notices, and credentials are never persisted or transmitted.
+- Nothing survives a page refresh.
 
-## Next steps (Day 2 candidates)
+## Next steps (Day 3 candidates)
 
-- Connect an AI provider and stream generation into the output editor.
-- Enable Compare (Monaco diff editor) once real output exists.
+- Add the backend relay and connect a provider for real generation.
+- Stream output into the output editor with cancellation and retry.
 - Persist workspace state and recent snippets.
-- Add keyboard shortcuts (⌘/Ctrl + Enter to generate).
+- Enable Compare (Monaco diff editor) once real output exists.
+- Add Playwright E2E coverage for the real Monaco editors.
+
