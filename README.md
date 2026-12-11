@@ -5,9 +5,11 @@ interactive: editable six-language Monaco workspace, operation-specific
 configuration for **Illuminate**, **Prove** and **Transmute**, typed request
 preparation, validation, loading states and a BYOK provider settings preview.
 
-> Day 2 is intentionally frontend-only. No backend, no AI provider, no API calls
-> and no fabricated output. **Generate** validates locally and reports honestly
-> that AI processing arrives in a future integration phase.
+> The frontend is unchanged since Day 2. Day 3 adds a tested FastAPI foundation
+> in [`backend/`](backend/README.md): it validates all three operations and
+> returns HTTP 501 until an AI provider is integrated. The UI is not wired to it
+> yet, so **Generate** still validates locally and reports honestly that AI
+> processing arrives in a future integration phase.
 
 ## Tech stack
 
@@ -121,6 +123,23 @@ Requests are assembled as typed `IlluminateRequest`, `ProveRequest` and
 - Provider settings are an interface preview: Test Connection and Save show
   honest notices, and credentials are never persisted or transmitted.
 - Nothing survives a page refresh.
+
+## Backend (Day 3)
+
+The FastAPI foundation lives in [`backend/`](backend/README.md) with its own
+virtual environment, configuration and test suite.
+
+```bash
+cd backend
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000   # Swagger at http://localhost:8000/docs
+pytest                                       # 109 tests
+```
+
+Endpoints: `GET /api/v1/health`, `POST /api/v1/document`, `POST /api/v1/tests`,
+`POST /api/v1/port`. They validate requests and intentionally return HTTP 501
+until an AI provider is integrated; the frontend does not call them yet.
 
 ## Next steps (Day 3 candidates)
 

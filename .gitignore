@@ -27,3 +27,10 @@ pnpm-debug.log*
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Python backend (Day 3)
+backend/.venv
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.env

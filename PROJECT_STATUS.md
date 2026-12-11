@@ -1,16 +1,18 @@
 # ARCANA — Project Status
 
-**Last updated:** Day 2 — Frontend Functionality (2026-08-12)
+**Last updated:** Day 3 — Backend Engineering
 
 ## Current stage
 
-Day 2 is **complete**. The Day 1 interface is now fully interactive: language
-switching, operation configuration, validation, request preparation, settings
-and feedback all work locally. No backend, no AI provider, no API request and
-no fabricated code exist in this build.
+Day 3 is **complete**. The Day 1–2 frontend is unchanged and remains fully
+interactive, and the repository now contains a tested FastAPI backend
+foundation: versioned API contracts, centralized language/framework validation,
+consistent error envelopes, CORS for local development and a provider injection
+seam for the AI phase.
 
-> ARCANA validates configurations locally and reports honestly that AI
-> processing will be enabled in a future integration phase.
+> The three operations validate requests end-to-end but intentionally return
+> HTTP 501 until an AI provider is integrated in Day 4. No fabricated code, no
+> user code execution, no database and no authentication exist yet.
 
 ## Completed — Day 1 (foundation)
 
@@ -95,7 +97,108 @@ no fabricated code exist in this build.
 - Vitest + React Testing Library + jsdom with a controlled Monaco test double.
 - TypeScript checks cover tests and application code.
 
-## Verification
+## Completed — Day 3 (backend foundation)
+
+### Architecture
+
+- `backend/app/main.py` app factory: versioned `/api/v1` routers, CORS, request
+  context middleware, exception handlers and lifespan.
+- Layering: routes (HTTP only) → services (FastAPI-independent domain logic) →
+  schemas (Pydantic v2 validation) → core (settings + domain vocabulary).
+- `backend/app/core/domain.py` is the single source of truth for the six
+  languages, per-language test frameworks, documentation styles/levels and
+  coverage preferences. Lookups are case- and separator-normalized, so `C++`,
+  `c++`, `golang`, `testing` and `edge-cases` all resolve correctly.
+- `backend/app/core/config.py` uses pydantic-settings with `ARCANA_*` env vars
+  (app name/version, debug, CORS origins, max source length, body cap) plus
+  `.env.example`. No secret is hardcoded.
+- The three operation services accept an optional `AIProvider`
+  (`services/provider.py`); routes resolve them through
+  `app/api/dependencies.py`, which reads `app.state.ai_provider`. Day 4 can
+  register a shared provider without touching the route layer.
+- API contracts accept both the frontend's camelCase payloads (`sourceCode`,
+  `sourceLanguageId`, `documentationStyle`, `testFramework`, `testPreferences`,
+  `targetLanguageId`) and canonical snake_case; responses use snake_case.
+
+### API endpoints
+
+| Method | Path | Status |
+| ------ | ---- | ------ |
+| GET | `/api/v1/health` | Implemented — metadata, supported languages, operation status, limits |
+| POST | `/api/v1/document` | Validated; returns HTTP 501 (no AI provider) |
+| POST | `/api/v1/tests` | Validated; returns HTTP 501 (no AI provider) |
+| POST | `/api/v1/port` | Validated; returns HTTP 501 (no AI provider) |
+
+Swagger UI is served at `/docs`, ReDoc at `/redoc`, OpenAPI 3.1 at
+`/openapi.json`.
+
+### Validation rules
+
+- Languages limited to Python, JavaScript, TypeScript, Java, C++ and Go.
+- Documentation styles: `standard` everywhere; `google`/`numpy` for Python;
+  `jsdoc` for JavaScript/TypeScript. Levels: `minimal`, `detailed`.
+- Frameworks: Python → pytest/unittest; JS/TS → Jest/Vitest; Java → JUnit;
+  C++ → GoogleTest/Catch2; Go → testing. Cross-language pairs return 422.
+- At least one coverage preference is required (`basic`, `edge_cases`,
+  `boundary_conditions`, `invalid_inputs`).
+- Porting rejects identical source and target languages.
+- Empty/whitespace source is rejected; source above
+  `ARCANA_MAX_SOURCE_CODE_LENGTH` returns 422; declared bodies above
+  `ARCANA_MAX_REQUEST_BODY_BYTES` return 413.
+- Unknown payload fields are rejected (`extra="forbid"`).
+
+### Error handling and observability
+
+- One envelope for every non-2xx response:
+  `{"error": {"code", "message", "request_id", "details"}}`.
+- `X-Request-ID` on every response and mirrored in error bodies.
+- Logs record method, path, status, duration and request id only — never request
+  bodies, headers, credentials or full source code.
+- Unexpected failures return a generic 500 message; tracebacks stay server-side.
+- CORS allows `http://localhost:5173` and `http://127.0.0.1:5173` by default,
+  configurable through `ARCANA_ALLOWED_ORIGINS`.
+
+### Testing
+
+- `backend/tests`: 109 pytest tests across `test_health`, `test_document`,
+  `test_tests`, `test_port`, `test_errors`, `test_config`, `test_services`.
+- Covers health metadata, CORS preflight/unknown origins/error responses, every
+  valid and invalid language/framework pair, invalid styles/levels/preferences,
+  identical languages, empty and oversized source, the 413 body cap, consistent
+  error envelopes, 500 sanitisation, settings parsing and provider injection.
+
+### Verification (Day 3)
+
+| Command | Result |
+| ------- | ------ |
+| `.venv/bin/python -m compileall -q app tests` | Passes (no syntax/import errors) |
+| `.venv/bin/python -m pytest -q` | 109 passed, 1 third-party deprecation warning |
+| `uvicorn app.main:app --port 8011` | Starts cleanly; `GET /api/v1/health` → 200 |
+| `GET /docs`, `GET /openapi.json` | 200; OpenAPI 3.1.0 lists all four endpoints |
+| Live curl checks | Valid operations → 501 envelope; invalid framework / identical languages / empty source → 422; CORS preflight from `localhost:5173` → 200 |
+
+### Dependencies added (Day 3)
+
+`backend/requirements.txt`: `fastapi`, `uvicorn[standard]`, `pydantic`,
+`pydantic-settings`, `pytest`, `httpx`, installed into `backend/.venv`
+(Python 3.12). No runtime dependency was added to the frontend.
+
+### Architectural decisions (Day 3)
+
+- Unimplemented AI operations answer HTTP 501 with a structured error rather than
+  fake output; `OperationResponse` keeps `generated_code` optional for the same
+  reason.
+- Domain rules live once in `core/domain.py` and are reused by schemas, services
+  and `/health`, so validation cannot drift between layers.
+- A provider protocol plus `app.state.ai_provider` keeps vendor code out of the
+  route layer.
+- Frontend camelCase keys are normalized by a shared request base class rather
+  than duplicating schemas or maintaining per-field aliases.
+- Two size limits: 422 for semantic source length, 413 for hostile bodies.
+- Services stay FastAPI-free and raise client-safe domain exceptions for direct
+  (non-HTTP) reuse.
+
+## Verification — Day 1–2 (frontend)
 
 | Command | Result |
 | ------- | ------ |
@@ -134,8 +237,19 @@ only). No runtime dependencies were added.
 - Test-file naming follows language conventions heuristically (e.g.
   `test_*.py`, `*_test.go`, `*Test.java`).
 - Bundle size is dominated by Monaco and the TypeScript worker by design.
+- **Backend operations return HTTP 501 (Day 3).** Documentation, test generation
+  and porting validate fully but no AI provider is wired, so no output is
+  produced and nothing is fabricated.
+- The frontend is not connected to the backend yet: no API calls, no base URL
+  configuration and no shared error mapping (Day 4).
+- The backend has no persistence, authentication, rate limiting or provider
+  credential handling; BYOK remains an in-memory UI preview.
+- The 413 body cap depends on the declared `Content-Length`; chunked bodies are
+  still constrained by the per-field source limit (422).
+- `OperationResponse.status` already defines `completed`, but no success path
+  exists until a provider is integrated.
 
-## Next — Day 3 candidates
+## Next — Day 3 candidates (planned at Day 2 close)
 
 1. Backend relay + versioned request/response contracts for the three operations.
 2. Wire BYOK provider configuration to a server-side credential flow (never
@@ -146,4 +260,29 @@ only). No runtime dependencies were added.
 5. Enable the Compare (Monaco diff) view once real output exists.
 6. Add Playwright E2E coverage for the real Monaco editors.
 7. Validate/lint generated output before enabling download.
+
+## Next — Day 4 requirements (backend ↔ frontend integration)
+
+1. Implement a shared provider behind `AIProvider`
+   (`backend/app/services/provider.py`), register it on `app.state.ai_provider`
+   in the lifespan handler, and keep operation endpoints free of vendor SDKs.
+2. Decide the BYOK/credential model: server-side environment or encrypted store.
+   Credentials must never be logged, returned, or persisted in the browser.
+3. Map provider failures (timeouts, rate limits, upstream errors) to
+   `502`/`504`/`429` using the existing error envelope; keep 501 for
+   unconfigured deployments and behind a feature flag until certified.
+4. Add a small typed API client in `src/services/` pointing at
+   `http://localhost:8000/api/v1` (configurable via Vite env), converting the
+   frontend's camelCase requests to the documented contract and mapping
+   `{error: {...}}` envelopes to toast/inline states.
+5. Replace the "awaiting-integration" status in `useGenerationController` with
+   real request states: loading, success (populate the output editor),
+   cancelled, retryable error, and non-retryable validation error.
+6. Add streaming or chunked delivery for long generations with cancellation and
+   duplicate-submission protection; never fabricate partial output.
+7. Extend backend tests: provider contract tests with a fake transport, timeout
+   and retry behaviour, rate limiting, and an end-to-end test that exercises the
+   injected provider through the routes.
+8. Keep CORS restricted to local development origins and document the deployed
+   origin list in `backend/.env.example`.
 
