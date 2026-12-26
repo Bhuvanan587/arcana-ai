@@ -37,9 +37,9 @@ function App() {
   );
 
   /* ---------------- Output editor state ---------------- */
-  // Day 2 intentionally never fabricates output; the generated surface stays
-  // empty until the AI integration phase lands.
-  const [output] = useState<string>('');
+  // Day 4: the output editor is populated only by a real, successful
+  // generation response from the backend. It stays empty until then.
+  const [output, setOutput] = useState<string>('');
 
   /* ---------------- Operation state ---------------- */
   const [operation, setOperation] = useState<OperationId>('illuminate');
@@ -90,6 +90,14 @@ function App() {
 
   const generation = useGenerationController({ ...generationInputs, notify });
   const { generate } = generation;
+
+  // Publish real generated code into the output editor. A failed or pending
+  // request leaves it untouched — nothing is ever fabricated.
+  useEffect(() => {
+    if (generation.status === 'succeeded' && generation.result) {
+      setOutput(generation.result.generatedCode);
+    }
+  }, [generation.status, generation.result]);
 
   const sourceIsPristine =
     sourceCode.trim() === '' || isPristineSample(sourceCode, sourceLanguageId);
@@ -258,6 +266,8 @@ function App() {
               canGenerate={generation.canGenerate}
               isGenerating={generation.isGenerating}
               lastRequest={generation.lastRequest}
+              result={generation.result}
+              error={generation.error}
               onGenerate={generate}
             />
           </div>

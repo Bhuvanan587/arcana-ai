@@ -128,9 +128,9 @@ export function SettingsModal({ open, onClose, controller, notify }: SettingsMod
             aria-hidden="true"
           />
           <p className="text-[11px] leading-relaxed text-muted">
-            <span className="font-semibold text-ink/90">Not connected.</span> Credentials stay in
-            memory for this session, are never written to localStorage and are never transmitted
-            anywhere.
+            <span className="font-semibold text-ink/90">Server-side credentials.</span> ARCANA
+            Generation uses a provider configured on the backend. This form stays in memory for
+            this session only — nothing is written to localStorage or transmitted anywhere.
           </p>
         </div>
 

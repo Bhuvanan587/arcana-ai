@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { getLanguage } from './data/languages';
 import { EMPTY_SOURCE_MESSAGE } from './services/generation';
@@ -9,6 +9,21 @@ function setup() {
   const user = userEvent.setup();
   render(<App />);
   return { user };
+}
+
+/** Minimal Response stand-in: the API client reads ok/status/json only. */
+function fakeResponse(body: unknown, status = 200): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+  } as Response;
+}
+
+function stubFetch(body: unknown, status = 200) {
+  const fetchMock = vi.fn().mockResolvedValue(fakeResponse(body, status));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 const sourceEditor = () =>
@@ -167,32 +182,109 @@ describe('ARCANA workspace', () => {
     expect(screen.getByText(EMPTY_SOURCE_MESSAGE)).toBeInTheDocument();
   });
 
-  it('prepares a typed request once and reports the pending AI integration', async () => {
-    const { user } = setup();
+  it('sends one request and populates the output editor with the generated code', async () => {
+    const fetchMock = stubFetch({
+      status: 'completed',
+      operation: 'documentation',
+      generated_code: 'def documented():\n    """Documented."""\n    return 1\n',
+      explanation: 'Documented the function.',
+      warnings: [],
+    });
 
+    const { user } = setup();
     const generate = screen.getByRole('button', { name: 'Generate Illuminate output' });
+
     await user.click(generate);
 
-    expect(generate).toBeDisabled();
-    expect(generate).toHaveTextContent('Preparing…');
-
-    // Duplicate submissions are ignored while a request is being prepared.
-    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
-    expect(generate).toHaveTextContent('Preparing…');
-
-    await waitFor(
-      () =>
-        expect(
-          screen.getByText(/Request prepared — AI processing will be enabled/i),
-        ).toBeInTheDocument(),
-      { timeout: 3000 },
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Generated output editor (read only)' }),
+      ).toHaveValue('def documented():\n    """Documented."""\n    return 1\n'),
     );
 
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost:8000/api/v1/document');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toMatchObject({
+      source_language: 'python',
+      documentation_style: 'standard',
+      documentation_level: 'detailed',
+    });
+
+    // Success is surfaced honestly, and the empty state is gone.
+    expect(screen.getAllByText('Documented the function.').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Nothing generated yet')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate Illuminate output' })).toBeEnabled();
-    expect(screen.getByText('Illuminate request prepared')).toBeInTheDocument();
-    expect(screen.getByText('Depth')).toBeInTheDocument();
-    // No output is fabricated.
+  });
+
+  it('ignores a duplicate submission while a request is in flight', async () => {
+    let resolveFetch: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { user } = setup();
+    const generate = screen.getByRole('button', { name: 'Generate Illuminate output' });
+
+    await user.click(generate);
+
+    // The button is busy and blocked while the request is pending.
+    expect(generate).toBeDisabled();
+    expect(generate).toHaveTextContent('Generating…');
+
+    // Duplicate submissions are ignored while the request is in flight.
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch(
+      fakeResponse({
+        generated_code: 'def documented():\n    return 1\n',
+        explanation: 'Done.',
+        warnings: [],
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Generated output editor (read only)' }),
+      ).toHaveValue('def documented():\n    return 1\n'),
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces a backend error envelope and leaves the output empty', async () => {
+    stubFetch(
+      {
+        error: {
+          code: 'operation_not_implemented',
+          message:
+            'Documentation generation is not implemented yet. No AI provider is configured.',
+          request_id: 'rid-1',
+          details: [],
+        },
+      },
+      501,
+    );
+
+    const { user } = setup();
+    await user.click(screen.getByRole('button', { name: 'Generate Illuminate output' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(/Documentation generation is not implemented yet/i).length,
+      ).toBeGreaterThan(0),
+    );
+
+    // Nothing was fabricated: the output editor stays empty.
     expect(screen.getByText('Nothing generated yet')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Generated output editor (read only)' }),
+    ).not.toBeInTheDocument();
   });
 
   it('warns before clearing unsaved source code', async () => {

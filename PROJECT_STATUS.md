@@ -1,18 +1,99 @@
 # ARCANA — Project Status
 
-**Last updated:** Day 3 — Backend Engineering
+**Last updated:** Day 4 — AI Provider Integration & Frontend–Backend Connection
 
 ## Current stage
 
-Day 3 is **complete**. The Day 1–2 frontend is unchanged and remains fully
-interactive, and the repository now contains a tested FastAPI backend
-foundation: versioned API contracts, centralized language/framework validation,
-consistent error envelopes, CORS for local development and a provider injection
-seam for the AI phase.
+Day 4 is **complete**. The three operations now run through a shared,
+provider-independent AI adapter registered on `app.state.ai_provider`, and the
+React frontend talks to the FastAPI backend with real loading, success and
+failure states. A configured DeepRelay/DeepSeek deployment returns real
+generated code; an unconfigured deployment still answers HTTP 501 and the UI
+says so honestly.
 
-> The three operations validate requests end-to-end but intentionally return
-> HTTP 501 until an AI provider is integrated in Day 4. No fabricated code, no
-> user code execution, no database and no authentication exist yet.
+> Credentials remain server-side only. No fabricated output, no user code
+> execution, no database, no authentication and no browser-stored keys.
+
+## Completed — Day 4 (AI provider integration)
+
+### Provider architecture
+
+- `backend/app/services/providers/openai_compatible.py` — the only module that
+  shapes vendor requests. One pooled `httpx.AsyncClient` is created per process
+  and reused for every request; `aclose()` releases it during shutdown.
+- `backend/app/services/providers/deeprelay.py` — verified DeepRelay defaults
+  (`https://api.deeprelay.ai/v1`, `deeprelay/deepseek-v4.1-flash`) taken from
+  the live model catalog, overridable through env vars.
+- `backend/app/services/providers/factory.py` — resolves
+  `ARCANA_AI_PROVIDER` (`none` default → HTTP 501; `deeprelay`;
+  `openai-compatible`) into a shared provider or `None`.
+- `backend/app/services/providers/errors.py` — provider failures mapped onto
+  the existing `ArcanaError` envelope (502/504/429).
+- `backend/app/services/prompts/` — provider-neutral prompt builders for
+  Illuminate, Prove and Transmute, driven by the validated request and
+  `core/domain.py`.
+- `backend/app/main.py` lifespan constructs the provider once, logs only
+  non-sensitive metadata, and closes the HTTP client on shutdown.
+- `backend/app/api/routes/health.py` now reports `completed` when a provider is
+  registered and `not_implemented` when unconfigured.
+
+### Output contract and error handling
+
+- Prompts request a JSON envelope `{code, explanation, warnings}`; the adapter
+  parses it tolerantly and falls back to plain/fenced code.
+- Empty, null, malformed, refused and content-filtered responses map to typed
+  provider errors; `finish_reason="length"` returns partial code **plus** a
+  truncation warning.
+- Provider failures reuse the shared error envelope and preserve `request_id`:
+  502 upstream/auth/invalid-response, 504 timeout, 429 rate limit, 501
+  unconfigured. No retries in this milestone.
+- API keys, authorization headers, upstream bodies and user source code are
+  never logged or returned.
+
+### Frontend integration
+
+- `src/services/apiClient.ts` — typed client with a configurable base URL
+  (`VITE_ARCANA_API_BASE_URL`, default `http://localhost:8000/api/v1`),
+  endpoints `/document`, `/tests`, `/port`, success parsing and error-envelope
+  mapping.
+- `src/hooks/useGenerationController.ts` — real async request with an injectable
+  requester seam, duplicate-submission guard, abort-on-unmount and
+  `idle → preparing → succeeded | failed` states.
+- `src/App.tsx` populates the output Monaco editor only from a real successful
+  response; `ActionBar` surfaces explanation, warnings and mapped errors.
+- No state-management library, no localStorage/sessionStorage, no credentials in
+  the browser.
+
+### Testing
+
+- Backend: **150 tests** (109 Day 3 + 41 Day 4). New files:
+  `test_provider_openai_compatible.py`, `test_provider_config.py`,
+  `test_operation_provider_integration.py`, `test_prompts.py`. All offline with
+  mocked HTTP transports — no paid calls.
+- Frontend: **64 tests** (46 Day 2 + 18 Day 4). New files:
+  `src/services/apiClient.test.ts`, `src/hooks/useGenerationController.test.tsx`;
+  `src/App.test.tsx` extended for the real request flow.
+
+### Verification (Day 4)
+
+| Command | Result |
+| ------- | ------ |
+| `.venv/bin/python -m pytest -q` | 150 passed |
+| `npm run typecheck` | Passes (strict) |
+| `npm test` | 64 passed across 9 files |
+| `npm run build` | Passes (Monaco bundled locally) |
+| Live DeepRelay integration | All three endpoints returned HTTP 200 with real generated code; `/health` reported `completed`; API key absent from logs |
+
+### Architectural decisions (Day 4)
+
+- Default `ARCANA_AI_PROVIDER=none` keeps the honest 501 behaviour and the
+  existing backend tests meaningful; a provider must be explicitly enabled.
+- Prompts live in the service layer (provider-neutral); only the adapter knows
+  the vendor payload shape, so another OpenAI-compatible service is a factory
+  branch, not a route change.
+- Truncated output returns partial code with a warning rather than discarding
+  paid work.
+- No retries: simpler, cheaper and deterministic for this milestone.
 
 ## Completed — Day 1 (foundation)
 

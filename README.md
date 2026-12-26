@@ -1,15 +1,16 @@
 # ARCANA — Where code changes form
 
-A premium AI Code Intelligence workspace. **Day 2** makes the frontend fully
-interactive: editable six-language Monaco workspace, operation-specific
-configuration for **Illuminate**, **Prove** and **Transmute**, typed request
-preparation, validation, loading states and a BYOK provider settings preview.
+A premium AI Code Intelligence workspace. **Day 4** connects the interactive
+six-language Monaco workspace to a real FastAPI backend backed by a shared,
+provider-independent AI adapter (DeepRelay/DeepSeek by default). **Illuminate**,
+**Prove** and **Transmute** now send typed requests to the backend and populate
+the output editor with real generated code.
 
-> The frontend is unchanged since Day 2. Day 3 adds a tested FastAPI foundation
-> in [`backend/`](backend/README.md): it validates all three operations and
-> returns HTTP 501 until an AI provider is integrated. The UI is not wired to it
-> yet, so **Generate** still validates locally and reports honestly that AI
-> processing arrives in a future integration phase.
+> The Day 1–3 history is intact. Day 4 adds the provider adapter
+> ([`backend/README.md`](backend/README.md)), the frontend API client, real
+> loading/success/failure states, and a full mocked-transport test suite.
+> A deployment with no provider configured still answers HTTP 501 and the UI
+> reports that honestly — ARCANA never fabricates output.
 
 ## Tech stack
 
@@ -27,6 +28,22 @@ preparation, validation, loading states and a BYOK provider settings preview.
 npm install
 npm run dev        # http://localhost:5173
 ```
+
+The frontend calls the backend at `http://localhost:8000/api/v1` by default.
+Override it with `VITE_ARCANA_API_BASE_URL` (see the root `.env.example`).
+
+Start the backend (with a provider configured) to enable real generation:
+
+```bash
+cd backend
+source .venv/bin/activate
+export ARCANA_AI_PROVIDER=deeprelay
+export ARCANA_AI_API_KEY=deeprelay_live_...   # never commit this
+uvicorn app.main:app --reload --port 8000
+```
+
+Without a configured provider the backend answers HTTP 501 and the UI reports
+that honestly.
 
 ### Quality commands
 
@@ -80,6 +97,7 @@ src/
     monacoTheme.ts        # custom "arcana-obsidian" editor theme
     download.ts           # blob download + conventional output file naming
     generation.ts         # validation + typed request builders
+    apiClient.ts          # typed backend client (Day 4)
   types/index.ts
   data/
     languages.ts        # six languages, samples, test frameworks
@@ -113,39 +131,53 @@ and — when the editor is untouched — the starter sample.
 Requests are assembled as typed `IlluminateRequest`, `ProveRequest` and
 `TransmuteRequest` objects and validated locally. Nothing is transmitted.
 
-## Day 2 limitations
+## Day 4 frontend integration
 
-- No AI generation (by design); the output editor stays empty until the AI
-  integration phase.
-- Copy / Download are wired and tested at component level but remain disabled
-  while no output exists.
-- Compare is intentionally disabled and marked **Soon**.
-- Provider settings are an interface preview: Test Connection and Save show
-  honest notices, and credentials are never persisted or transmitted.
-- Nothing survives a page refresh.
+- `src/services/apiClient.ts` posts the three typed requests to `/document`,
+  `/tests` and `/port`, parses the success envelope into
+  `{generatedCode, explanation, warnings}`, and maps every `{error: {...}}`
+  envelope to a typed `GenerationApiError` (status, code, requestId, details).
+- `useGenerationController` performs the real async call with an injectable
+  requester seam, blocks duplicate submissions while a request is in flight,
+  aborts on unmount, and publishes `idle → preparing → succeeded | failed`.
+- A successful response populates the output Monaco editor; the empty state,
+  copy and download remain disabled until real output exists.
+- The ActionBar surfaces the explanation, any warnings, and mapped errors.
+- No state-management library, no localStorage/sessionStorage, no credentials in
+  the browser.
 
-## Backend (Day 3)
+## Current limitations (Day 4)
 
-The FastAPI foundation lives in [`backend/`](backend/README.md) with its own
-virtual environment, configuration and test suite.
+- **Credentials are server-side only.** The provider key is configured through
+  backend environment variables; the Settings dialog is still an in-memory
+  preview and never transmits a key.
+- No streaming or cancellation from the UI; one complete request per Generate.
+- Nothing is persisted — refreshing discards source, settings and output.
+- Generated code is returned as text and never executed or validated.
+- Compare remains disabled and marked **Soon**.
+
+## Backend (Day 4)
+
+The FastAPI backend lives in [`backend/`](backend/README.md) with its own
+virtual environment, configuration, provider adapter and test suite.
 
 ```bash
 cd backend
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000   # Swagger at http://localhost:8000/docs
-pytest                                       # 109 tests
+pytest                                       # 150 tests
 ```
 
 Endpoints: `GET /api/v1/health`, `POST /api/v1/document`, `POST /api/v1/tests`,
-`POST /api/v1/port`. They validate requests and intentionally return HTTP 501
-until an AI provider is integrated; the frontend does not call them yet.
+`POST /api/v1/port`. With a provider configured they return real generated
+code; unconfigured deployments return HTTP 501.
 
-## Next steps (Day 3 candidates)
+## Next steps
 
-- Add the backend relay and connect a provider for real generation.
-- Stream output into the output editor with cancellation and retry.
+- Stream output into the output editor with cancellation.
+- Add a deliberate, security-reviewed BYOK flow (never browser-stored keys).
 - Persist workspace state and recent snippets.
-- Enable Compare (Monaco diff editor) once real output exists.
+- Enable Compare (Monaco diff editor).
 - Add Playwright E2E coverage for the real Monaco editors.
 

@@ -170,7 +170,35 @@ export interface GenerationValidation {
   readonly issues: readonly GenerationIssue[];
 }
 
-export type GenerationStatus = 'idle' | 'preparing' | 'awaiting-integration';
+export type GenerationStatus =
+  | 'idle'
+  | 'preparing'
+  | 'succeeded'
+  | 'failed';
+
+/** Successful generation result returned by the ARCANA backend. */
+export interface GenerationResult {
+  readonly generatedCode: string;
+  readonly explanation: string | null;
+  readonly warnings: readonly string[];
+}
+
+/** A single field-level detail from the backend error envelope. */
+export interface ApiErrorDetail {
+  readonly field?: string | null;
+  readonly message: string;
+  readonly type?: string | null;
+}
+
+/** The shared `{error: {...}}` envelope returned by every failed request. */
+export interface ApiErrorPayload {
+  readonly error?: {
+    readonly code?: string;
+    readonly message?: string;
+    readonly request_id?: string | null;
+    readonly details?: readonly ApiErrorDetail[];
+  };
+}
 
 export interface RequestSummaryItem {
   readonly label: string;

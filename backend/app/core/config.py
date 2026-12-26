@@ -55,6 +55,57 @@ class Settings(BaseSettings):
     # Coarse protection against hostile payloads, in bytes.
     max_request_body_bytes: int = Field(default=1_048_576, ge=1)
 
+    # ------------------------------------------------------------------ #
+    # AI provider (Day 4)
+    # ------------------------------------------------------------------ #
+    # ``none`` keeps the Day 3 behaviour: operations answer HTTP 501 until a
+    # provider is explicitly configured. Supported: none | deeprelay |
+    # openai-compatible.
+    ai_provider: str = Field(default="none")
+
+    # OpenAI-compatible base URL, e.g. https://api.deeprelay.ai/v1.
+    ai_base_url: str = Field(default="")
+
+    # Server-side credential. Never logged, never returned to the frontend.
+    ai_api_key: str = Field(default="", repr=False)
+
+    # Model identifier, e.g. deeprelay/deepseek-v4.1-flash.
+    ai_model: str = Field(default="")
+
+    # Upstream request timeout in seconds.
+    ai_timeout: float = Field(default=60.0, gt=0, le=600)
+
+    # Generation parameters.
+    ai_max_output_tokens: int = Field(default=8192, ge=1, le=393_216)
+    ai_temperature: float | None = Field(default=0.2, ge=0, le=2)
+    ai_top_p: float | None = Field(default=None, gt=0, le=1)
+    # Reasoning is ON upstream unless an effort is supplied; override per env.
+    ai_reasoning_effort: str = Field(default="")
+
+    # ------------------------------------------------------------------ #
+    # Derived state
+    # ------------------------------------------------------------------ #
+
+    @property
+    def ai_enabled(self) -> bool:
+        """True when a provider is configured and ready to serve requests."""
+        name = (self.ai_provider or "").strip().lower()
+        if name in {"", "none", "disabled", "off"}:
+            return False
+        return bool((self.ai_api_key or "").strip())
+
+    @field_validator("ai_provider")
+    @classmethod
+    def _normalize_ai_provider(cls, value: str) -> str:
+        return (value or "").strip().lower()
+
+    @field_validator("ai_timeout")
+    @classmethod
+    def _validate_ai_timeout(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError("ai_timeout must be greater than zero.")
+        return value
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _parse_allowed_origins(cls, value: Any) -> Any:

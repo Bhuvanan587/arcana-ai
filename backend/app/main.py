@@ -19,23 +19,26 @@ from app.api.error_handlers import register_exception_handlers
 from app.api.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from app.api.routes import document, health, port, tests
 from app.core.config import Settings, get_settings
+from app.services.providers import create_provider
 
 logger = logging.getLogger("arcana")
 
 API_DESCRIPTION = """
 ARCANA is an AI-powered code intelligence workspace.
 
-This build (**Day 3**) provides the validated backend foundation for the three
-operations the frontend exposes:
+This build (**Day 4**) connects the three operations to a shared,
+provider-independent AI adapter:
 
 * **Illuminate** — add comments and docstrings (`POST /api/v1/document`)
 * **Prove** — generate test cases (`POST /api/v1/tests`)
 * **Transmute** — port code between languages (`POST /api/v1/port`)
 
-Requests are fully validated (languages, documentation settings, framework
-compatibility, coverage preferences, payload size). No AI provider is
-integrated yet, so valid operation requests return **HTTP 501** with a
-structured error envelope instead of fabricated code. Nothing is executed.
+Requests are validated (languages, documentation settings, framework
+compatibility, coverage preferences, payload size) before reaching the
+provider. A configured OpenAI-compatible provider (DeepRelay/DeepSeek by
+default) returns real generated code; an unconfigured deployment answers
+**HTTP 501** with the structured error envelope instead of fabricated code.
+Nothing is executed.
 """
 
 OPENAPI_TAGS = [
@@ -72,9 +75,22 @@ def configure_logging(settings: Settings) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
 
-    # Day 4 integration point: construct the shared AI provider here and assign
-    # it to ``app.state.ai_provider``. Until then operations answer HTTP 501.
-    app.state.ai_provider = None
+    # Day 4: construct the shared AI provider once and publish it on
+    # ``app.state.ai_provider``. ``create_provider`` returns ``None`` for an
+    # unconfigured deployment, which keeps the honest HTTP 501 behaviour.
+    provider = create_provider(settings)
+    app.state.ai_provider = provider
+
+    if provider is not None:
+        # Only non-sensitive metadata is logged — never the API key.
+        logger.info(
+            "AI provider ready (provider=%s, model=%s, timeout=%ss)",
+            provider.config.name,
+            provider.config.model,
+            provider.config.timeout,
+        )
+    else:
+        logger.info("AI provider not configured; operations will answer HTTP 501")
 
     logger.info(
         "%s %s ready (debug=%s, max_source_code_length=%s)",
@@ -86,6 +102,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if provider is not None:
+            await provider.aclose()
         app.state.ai_provider = None
         logger.info("%s stopped", settings.app_name)
 
